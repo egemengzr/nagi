@@ -1,0 +1,40 @@
+# Out-of-source CMake builds, local presets and accidental in-source output
+/build/
+/build-*/
+/cmake-build-*/
+/out/
+/CMakeUserPresets.json
+/CMakeCache.txt
+/CMakeFiles/
+/Testing/
+/Makefile
+/build.ninja
+/.ninja_*
+/cmake_install.cmake
+/CTestTestfile.cmake
+/compile_commands.json
+/.qt/
+/.nagi-cache/
+
+# Local editor and debugger state
+/.cache/
+/.idea/
+/.vscode/
+*.user
+*.user.*
+*.dSYM/
+.DS_Store
+._*
+Thumbs.db
+
+# Local environment and device captures
+.env
+.env.*
+!.env.example
+*.log
+/.noble-stage/
+*.img
+*.7z
+
+# Personal SSH destination for tools/switch-dev
+/.nagi-target
