@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Open only the local Chromium sandbox page using a disposable user directory.
+# Execute over SSH as the Plasma user. No sudo and no personal browser profile.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target=${NAGI_TARGET:-}
+if [[ -z $target ]]; then target=$(cat .nagi-target); fi
+[[ $target =~ ^([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || exit 2
+{
+    cat <<'START'
+set -eu
+export DISPLAY=:0
+profile=$(mktemp -d /tmp/nagi-probe.XXXXXXXX)
+trap 'rm -rf "$profile"' EXIT
+chromium-browser-stable --user-data-dir="$profile" --no-first-run --disable-sync \
+    --disable-background-networking chrome://sandbox >"$profile/output" 2>&1 &
+pid=$!
+sleep 7
+python3 - <<'CHECK'
+START
+    cat tools/browser-check.py
+    cat <<'END'
+CHECK
+if kill -0 "$pid" 2>/dev/null; then
+    echo "Check chrome://sandbox on the Switch. Close the probe window to finish."
+else
+    echo "Browser exited early. Check the display and browser wrapper."
+fi
+wait "$pid"
+END
+} | ssh -T "$target" 'bash -s'

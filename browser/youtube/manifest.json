@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Nagi · YouTube navigation",
+  "version": "0.1.0",
+  "description": "Move between YouTube videos with an upright Joy-Con.",
+  "permissions": ["storage"],
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*"],
+    "js": ["navigation.js", "player.js", "display.js", "content.js"],
+    "css": ["player.css"],
+    "run_at": "document_idle"
+  }]
+}

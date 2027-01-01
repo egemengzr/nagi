@@ -31,3 +31,21 @@ Use physical button labels. Switchroot may present a single Joy-Con in sideways 
 Prefer one combined source when it exposes the right controls. Otherwise select the right device directly. Re-evaluate on connection changes. Wait for neutral axes and released buttons before accepting new input. Suppress duplicate desktop actions without disabling a user's normal keyboard or changing system-wide mappings.
 
 The launcher owns grid focus. Each supported app must provide a verified path for navigation, text input, playback and return. Test Home while the browser owns focus. Record missing support explicitly.
+
+## Optional Switchroot X11 Home override
+
+The default launcher leaves global mappings intact. On a dedicated Switch,
+the combined Joy-Con driver may map button 12 to Super_L in addition to the
+raw SDL event. From the development machine with .nagi-target configured,
+run `python3 tools/joycon-home.py install` and reboot after saving work.
+The tool uses sudo on the Switch to install one system-wide X11 rule at
+`/etc/X11/xorg.conf.d/99-nagi-joycon-home.conf`. The combined controller
+will no longer open Plasma's launcher, including outside Nagi. Other buttons
+and keyboard shortcuts are unchanged. To undo, run
+`python3 tools/joycon-home.py restore` and reboot.
+
+Verify that login starts one fullscreen Nagi, calibrate Home if prompted,
+then open Firefox and press Home. Expect Nagi to regain focus without the
+Plasma menu. Check both attached and Bluetooth layouts. If the menu still
+appears, check the device and Xorg log for the Nagi Joy-Con Home class before
+changing any other mappings.

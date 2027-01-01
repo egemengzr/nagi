@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22)
+project(nagi_probe LANGUAGES CXX)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Quick WebEngineQuick WebEngineCore)
+qt_add_executable(nagi_probe main.cpp)
+target_compile_features(nagi_probe PRIVATE cxx_std_17)
+target_link_libraries(nagi_probe PRIVATE Qt6::Quick Qt6::WebEngineQuick Qt6::WebEngineCore)
+qt_add_resources(nagi_probe probe PREFIX "/" FILES Probe.qml)

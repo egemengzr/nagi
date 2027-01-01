@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Use the current Plasma session. Avoid headless rendering results.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target=${NAGI_TARGET:-}
+if [[ -z $target ]]; then target=$(cat .nagi-target); fi
+[[ $target =~ ^([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || exit 2
+
+case ${1:-} in
+    --open)
+        ssh -T "$target" 'bash -s' <<'REMOTE'
+set -eu
+export DISPLAY=:0
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+command -v firefox >/dev/null || { echo "Firefox not installed"; exit 1; }
+if ! command -v xclip >/dev/null && ! command -v xsel >/dev/null; then
+    echo "Install xclip on the Switch with sudo apt install xclip"
+    exit 1
+fi
+nohup firefox --new-window about:support </dev/null >/dev/null 2>&1 &
+echo 'On the Switch tap Copy raw data to clipboard, then run ./tools/firefox-report'
+REMOTE
+        ;;
+    "")
+        ssh -T "$target" 'DISPLAY=:0 python3 -' < tools/firefox-summary.py
+        ;;
+    *) echo 'Usage: tools/firefox-report [--open]' >&2; exit 2 ;;
+esac

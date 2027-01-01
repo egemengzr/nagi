@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Run from macOS or Linux. The remote host owns the compiler and Qt SDK.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+usage() {
+    echo 'Usage: tools/switch-dev [--windowed|--test-only|--web-probe|--firefox-probe|--youtube-test|--autostart|--no-autostart] [user@host]' >&2
+    echo 'Alternatively set NAGI_TARGET or put one SSH destination in .nagi-target.' >&2
+    exit 2
+}
+
+mode=fullscreen
+case ${1:-} in
+    --autostart) mode=install; shift ;;
+    --no-autostart) mode=disable; shift ;;
+    --windowed) mode=windowed; shift ;;
+    --web-probe) mode=web; shift ;;
+    --firefox-probe) mode=firefox; shift ;;
+    --youtube-test) mode=youtube; shift ;;
+    --test-only) mode=test; shift ;;
+    --help|-h) usage ;;
+esac
+[[ $# -le 1 ]] || usage
+target=${1:-${NAGI_TARGET:-}}
+if [[ -z $target && -f .nagi-target ]]; then
+    target=$(cat .nagi-target)
+fi
+# Treat local configuration as data. Never source it as shell code.
+[[ $target =~ ^([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || usage
+# Recovery must work even if the remote build cache or compiler is broken.
+if [[ $mode == disable ]]; then
+    exec ssh -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes \
+        "$target" 'bash -s -- disable' < tools/autostart.sh
+fi
+for tool in ssh rsync; do
+    command -v "$tool" >/dev/null || { echo "Missing local command: $tool" >&2; exit 1; }
+done
+
+# A private, short socket path works with macOS Unix-domain socket limits.
+# One authenticated connection covers preflight, transfer and execution.
+tmp=$(mktemp -d /tmp/nagi.XXXXXXXX)
+socket=$tmp/ssh
+cleanup() {
+    if [[ -S $socket ]]; then
+        ssh -S "$socket" -O exit "$target" >/dev/null 2>&1 || true
+    fi
+    rm -rf "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+ssh -o ConnectTimeout=8 -o ForwardAgent=no -o ForwardX11=no -o ClearAllForwardings=yes \
+    -M -S "$socket" -fN "$target"
+
+# Only mirror a dedicated, marked cache. Never sync into a remote checkout.
+ssh -S "$socket" "$target" 'bash -se' <<'REMOTE'
+set -eu
+for tool in rsync cmake ctest ninja c++; do
+    command -v "$tool" >/dev/null || { echo "Missing device command: $tool. See README.md." >&2; exit 1; }
+done
+work=$HOME/.cache/nagi-dev
+if [[ ! -e $work ]]; then
+    mkdir -p "$work"
+    touch "$work/.managed-v1"
+fi
+if [[ ! -f $work/.managed-v1 || -L $work || -L $work/source || -L $work/build ]]; then
+    echo "Refusing unmanaged or linked build cache: $work" >&2
+    exit 1
+fi
+mkdir -p "$work/source"
+REMOTE
+
+# Mirror only compilation inputs, including new files before their first commit.
+# Excluded remote sources must disappear too when files are renamed or removed.
+mkdir "$tmp/source"
+cp -p CMakeLists.txt tools/on-device.sh tools/autostart.sh tools/nagi.service "$tmp/source/"
+COPYFILE_DISABLE=1 cp -Rp src ui tests browser "$tmp/source/"
+COPYFILE_DISABLE=1 cp -Rp tools/media-probe "$tmp/source/"
+if [[ $mode == web || $mode == firefox ]]; then
+    command -v ffmpeg >/dev/null || { echo "Install ffmpeg with libx264 on the Mac first." >&2; exit 1; }
+    # Reuse the identical short, silent reference clip for both browsers.
+    mkdir -p .nagi-cache
+    clip=.nagi-cache/test-720p30-v1.mp4
+    if [[ ! -s $clip ]]; then
+        ffmpeg -v error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 8 -an \
+            -c:v libx264 -threads 2 -preset veryfast -profile:v main -level:v 3.1 \
+            -pix_fmt yuv420p -movflags +faststart "$tmp/clip.mp4"
+        mv "$tmp/clip.mp4" "$clip"
+    fi
+    cp -p "$clip" "$tmp/source/media-probe/clip.mp4"
+fi
+rsync -rct --delete --exclude='.*' -e "ssh -S $socket" \
+    "$tmp/source/" "$target:.cache/nagi-dev/source/"
+
+# The mode comes from the fixed case list above. A PTY lets Ctrl+C reach Nagi.
+ssh -S "$socket" -t "$target" "bash .cache/nagi-dev/source/on-device.sh $mode"
