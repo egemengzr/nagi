@@ -1,0 +1,75 @@
+name: ARM64 Debian package
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          test "$(dpkg --print-architecture)" = arm64
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build dpkg-dev desktop-file-utils \
+            qt6-base-dev qt6-declarative-dev libsdl2-dev qt6-qpa-plugins \
+            qml6-module-qtquick qml6-module-qtqml qml6-module-qtqml-workerscript
+      - name: Build and test
+        run: |
+          desktop-file-validate packaging/nagi.desktop
+          args=(-DNAGI_BUILD_DEB=ON -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON)
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            args+=("-DNAGI_CI_BUILD=$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT")
+          fi
+          cmake -S . -B build -G Ninja "${args[@]}"
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure --no-tests=error
+      - name: Package and verify metadata
+        run: |
+          cpack --config build/CPackConfig.cmake -G DEB -B out
+          cd out
+          packages=(nagi_*_arm64.deb)
+          test "${#packages[@]}" -eq 1
+          deb=${packages[0]}
+          test "$(dpkg-deb -f "$deb" Architecture)" = arm64
+          test "$(dpkg-deb -f "$deb" Package)" = nagi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "v$(dpkg-deb -f "$deb" Version)" = "$GITHUB_REF_NAME"
+          fi
+          dpkg-deb --info "$deb"
+          sha256sum "$deb" > "$deb.sha256"
+      - name: Install in fresh ARM64 Ubuntu and smoke-test the packaged binary
+        run: |
+          docker run --rm -v "$PWD/out:/packages:ro" ubuntu:24.04 bash -euc '
+            cd /packages
+            sha256sum -c nagi_*.deb.sha256
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./nagi_*_arm64.deb
+            test -x /usr/bin/nagi
+            test -f /usr/share/applications/nagi.desktop
+            grep -qx "ExecStart=/usr/bin/nagi" /usr/lib/systemd/user/nagi.service
+            QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software /usr/bin/nagi --smoke-test
+            apt-get remove -y nagi
+            test ! -e /usr/bin/nagi
+          '
+      - name: Upload tested package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nagi-noble-arm64-${{ github.run_number }}-${{ github.run_attempt }}
+          path: |
+            out/*.deb
+            out/*.deb.sha256
+          if-no-files-found: error
+          retention-days: 14
