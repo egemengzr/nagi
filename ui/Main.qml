@@ -18,6 +18,24 @@ Rectangle {
                                     qsTr("Move the stick right"), qsTr("Move the stick down"),
                                     qsTr("Press Home or another return button")]
     readonly property bool learning: shell.setup >= 0 && shell.setup < prompts.length
+    // Avoid flashing a prompt during Bluetooth discovery. Keyboard users can
+    // dismiss it without disabling the automatic handoff to a late controller.
+    property bool waiting: false
+    property bool dismissed: false
+    readonly property bool missing: shell.setup === -1
+    onMissingChanged: {
+        waiting = false
+        dismissed = false
+    }
+    Timer {
+        interval: 2000
+        running: root.missing && !root.dismissed && !root.waiting
+        onTriggered: root.waiting = root.missing && !root.dismissed
+    }
+    function dismissPrompt() {
+        dismissed = true
+        waiting = false
+    }
     property int selected: 0
     property int profileIndex: 0
     readonly property bool choosing: panel === "profiles"
@@ -26,8 +44,14 @@ Rectangle {
     property string timeText: Qt.formatTime(new Date(), "HH:mm")
 
     Keys.onPressed: event => {
-        if (!event.isAutoRepeat)
-            shell.key(event.key)
+        if (!event.isAutoRepeat) {
+            const wasWaiting = root.waiting
+            if (root.missing)
+                root.dismissPrompt()
+            // A wake-up Enter must never open a streaming service.
+            if (!wasWaiting || (event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter))
+                shell.key(event.key)
+        }
         event.accepted = true
     }
 
@@ -212,6 +236,100 @@ Rectangle {
                       : root.choosing ? qsTr("Left / Right   Choose      A   Open      B   Back")
                       : root.panel === "exit" ? qsTr("A / Enter   Confirm      B / Esc   Cancel")
                       : qsTr("Stick / arrows   Move      A / Enter   Open      B / Esc   Back\nF6   Switch input      F11   Toggle fullscreen")
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.waiting && root.missing
+        color: "#10111f"
+        Item {
+            width: 1280
+            height: 720
+            anchors.centerIn: parent
+            scale: root.unit
+            Text {
+                x: 84; y: 48
+                text: "nagi"
+                color: "#c3c6ff"
+                font { pixelSize: 52; bold: true; letterSpacing: -2 }
+            }
+            // Upright right controller. Mark A so the wake action is clear
+            // even at TV distance or before the first calibration.
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 116
+                width: 104; height: 204; radius: 45
+                color: "#303253"
+                border.color: "#c3c6ff"; border.width: 3
+                Repeater {
+                    model: 4
+                    delegate: Rectangle {
+                        required property int index
+                        x: [40, 66, 40, 14][index]
+                        y: [24, 50, 76, 50][index]
+                        width: 24; height: 24; radius: 12
+                        color: index === 1 ? "#ffffff" : "#8387ae"
+                        Text {
+                            anchors.centerIn: parent
+                            text: parent.index === 1 ? "A" : ""
+                            color: "#181a31"
+                            font { pixelSize: 17; bold: true }
+                        }
+                    }
+                }
+                Rectangle {
+                    x: 30; y: 121
+                    width: 44; height: 44; radius: 22
+                    color: "#161729"
+                    border.color: "#9296bd"; border.width: 3
+                }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 354
+                text: qsTr("Connect your right Joy-Con")
+                color: "#fafaff"
+                font { pixelSize: 44; bold: true }
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 430
+                text: qsTr("Press A to wake it, then release. You can also attach it to the console.")
+                color: "#c8c9da"
+                font.pixelSize: 24
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 532
+                spacing: 20
+                Repeater {
+                    model: [qsTr("Continue without controller"), qsTr("Exit to desktop")]
+                    delegate: Rectangle {
+                        required property int index
+                        required property string modelData
+                        width: index === 0 ? 340 : 230
+                        height: 68; radius: 16
+                        color: tap.pressed ? "#55597e" : "#292b43"
+                        Text {
+                            anchors.centerIn: parent
+                            text: parent.modelData
+                            color: "#f5f5fa"
+                            font.pixelSize: 21
+                        }
+                        MouseArea {
+                            id: tap
+                            anchors.fill: parent
+                            onClicked: {
+                                if (parent.index === 0)
+                                    root.dismissPrompt()
+                                else
+                                    Qt.quit()
+                            }
+                        }
+                    }
+                }
             }
         }
     }

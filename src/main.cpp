@@ -35,7 +35,8 @@ public:
         timer_.start(16);
     }
 
-    /// Negative means keyboard mode. Steps 0 through 4 request calibration.
+    /// -2 is explicit keyboard mode. -1 waits for a controller while accepting
+    /// keyboard input. Steps 0 through 4 request calibration.
     int setup() const { return setup_; }
 
     Q_INVOKABLE void toggleInput() {
@@ -122,8 +123,8 @@ private:
                 browser_.requestHome();
             return;
         }
-        const int step = !keyboard_ && controller_.connected()
-            ? static_cast<int>(controller_.step()) : -1;
+        const int step = keyboard_ ? -2 : (controller_.connected()
+            ? static_cast<int>(controller_.step()) : -1);
         if (step != setup_) {
             setup_ = step;
             emit setupChanged();
