@@ -45,16 +45,16 @@ reject() {
 }
 reject --ref --upload-pack
 reject --ref
-SESSION=no reject
-EMPTY=yes reject
-RESULT=8 reject
-MISSING=cmake reject --no-deps
+SESSION=no reject --ref main
+EMPTY=yes reject --ref main
+RESULT=8 reject --ref main
+MISSING=cmake reject --ref main --no-deps
 : > "$LOG"
 bash install.sh --check --ref feature/application-bootstrap
 grep -q -- '--branch feature/application-bootstrap' "$LOG"
 if grep -Eq '^(sudo|systemctl|deployed)' "$LOG"; then exit 1; fi
 : > "$LOG"
-MISSING=cmake bash install.sh
+MISSING=cmake bash install.sh --ref main
 grep -q -- '--branch main' "$LOG"
 grep -qx 'sudo apt-get install --no-remove -y cmake' "$LOG"
 grep -qx deployed "$LOG"
