@@ -10,7 +10,7 @@ Nagi targets handheld and docked Switch consoles. Every daily action must work w
 4. Run the relevant checks. Include exact commands and results in your pull request. Mark unavailable checks as untested and explain why.
 5. Update the controls, setup steps and recovery instructions affected by your change. Use the pull request template. Flag any new permissions or background processes.
 
-The executable and build system are pending. The first executable change must include a clean checkout build, run, test and uninstall procedure with supported dependency versions. Until then, check documentation links and run `git diff --check`.
+Follow the [build and test instructions](README.md#build-on-switchroot-kubuntu-2404). Run CTest and `git diff --check`. Record which checks ran on the target and which ran on a development machine.
 
 ## Code and comments
 

@@ -1,0 +1,17 @@
+# Managed by Nagi autostart v1
+[Unit]
+Description=Nagi fullscreen launcher
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=exec
+ExecStart=%h/.local/lib/nagi/nagi
+Restart=on-failure
+RestartSec=4s
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=graphical-session.target

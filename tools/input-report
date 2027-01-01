@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Compare kernel discovery, user access, the live service and a fresh SDL scan.
+# Never read input samples, Bluetooth addresses or unrelated process arguments.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+target=${NAGI_TARGET:-}
+if [[ -z $target ]]; then target=$(cat .nagi-target); fi
+[[ $target =~ ^([a-zA-Z0-9_][a-zA-Z0-9_.-]*@)?[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || exit 2
+ssh -T "$target" 'DISPLAY=:0 python3 -' <<'PY'
+import ctypes as c
+import os
+from pathlib import Path
+import re
+import subprocess
+
+def query(*args):
+    return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          text=True, timeout=6).stdout.strip()
+
+unit = query("systemctl", "--user", "show", "nagi.service", "-p", "ActiveState",
+             "-p", "MainPID", "-p", "NRestarts")
+print(unit or "Nagi service unavailable")
+pid = re.search(r"MainPID=([1-9][0-9]*)", unit)
+if pid:
+    fds = Path("/proc", pid[1], "fd")
+    devices = set()
+    for fd in fds.glob("*"):
+        try:
+            name = os.readlink(fd)
+            if re.fullmatch(r"/dev/input/(js|event)[0-9]+", name):
+                devices.add(name)
+        except OSError:
+            pass
+    print("Nagi input handles:", sorted(devices))
+    window = query("xdotool", "getactivewindow", "getwindowpid")
+    print("Nagi focused:", window == pid[1] if window else "unknown")
+
+connected = query("bluetoothctl", "devices", "Connected")
+print("Bluetooth Joy-Con (R):", "Joy-Con (R)" in connected)
+for block in Path("/proc/bus/input/devices").read_text().split("\n\n"):
+    if "Joy-Con" not in block:
+        continue
+    for line in block.splitlines():
+        if line.startswith(("N: Name=", "H: Handlers=")):
+            print(line)
+    for node in re.findall(r"\b(?:js|event)\d+\b", block):
+        print(node, "readable:", os.access("/dev/input/" + node, os.R_OK))
+
+os.environ.update(SDL_JOYSTICK_HIDAPI_SWITCH="0", SDL_JOYSTICK_HIDAPI_JOY_CONS="0")
+sdl = c.CDLL("libSDL2-2.0.so.0")
+sdl.SDL_GetError.restype = c.c_char_p
+sdl.SDL_JoystickNameForIndex.restype = c.c_char_p
+sdl.SDL_JoystickOpen.restype = c.c_void_p
+sdl.SDL_JoystickClose.argtypes = [c.c_void_p]
+if sdl.SDL_Init(0x200):  # SDL_INIT_JOYSTICK
+    raise SystemExit(sdl.SDL_GetError())
+try:
+    count = sdl.SDL_NumJoysticks()
+    print("Fresh SDL joystick count:", count)
+    for index in range(count):
+        name = (sdl.SDL_JoystickNameForIndex(index) or b"").decode(errors="replace")
+        if "Nintendo" not in name and "Joy-Con" not in name:
+            continue
+        pad = sdl.SDL_JoystickOpen(index)
+        print("SDL:", name, "open ok" if pad else sdl.SDL_GetError())
+        if pad:
+            sdl.SDL_JoystickClose(pad)
+finally:
+    sdl.SDL_Quit()
+PY
