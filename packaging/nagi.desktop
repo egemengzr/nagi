@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Nagi
+Comment=Open the controller-first media launcher
+Exec=/usr/bin/nagi
+Terminal=false
+Categories=AudioVideo;Video;

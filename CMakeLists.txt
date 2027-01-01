@@ -38,3 +38,11 @@ if(BUILD_TESTING AND NAGI_BUILD_UI)
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software"
         TIMEOUT 15)
 endif()
+
+option(NAGI_BUILD_DEB "Configure native Debian packaging" OFF)
+if(NAGI_BUILD_DEB)
+    if(NOT NAGI_BUILD_UI OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "Debian packaging requires a Linux UI build")
+    endif()
+    include(packaging/Debian.cmake)
+endif()

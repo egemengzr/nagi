@@ -5,6 +5,11 @@ This early build provides a fullscreen grid, right Joy-Con calibration, keyboard
 
 **Hardware verification pending.** Opening a website does not establish DRM playback or controller navigation inside the browser. Keep a keyboard available to switch back with Alt+Tab. Calibration across launcher restarts and translated catalogs are pending. See the [target controls](docs/controls.md) and [test plan](docs/device-test.md).
 
+## ARM64 Debian package
+
+For Ubuntu 24.04 on ARM64, see the [package guide](docs/debian-package.md)
+for GitHub Actions artifacts, local builds and migration from a source install.
+
 ## Install or update from GitHub
 
 Run on Switchroot Kubuntu 24.04 as the signed-in Plasma X11 user. An SSH
