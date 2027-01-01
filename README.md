@@ -5,6 +5,42 @@ This early build provides a fullscreen grid, right Joy-Con calibration, keyboard
 
 **Hardware verification pending.** Opening a website does not establish DRM playback or controller navigation inside the browser. Keep a keyboard available to switch back with Alt+Tab. Calibration across launcher restarts and translated catalogs are pending. See the [target controls](docs/controls.md) and [test plan](docs/device-test.md).
 
+## Install or update from GitHub
+
+Run on Switchroot Kubuntu 24.04 as the signed-in Plasma X11 user. An SSH
+session for that same account also works. Close any manually launched Nagi
+instance first. Once the installer and application are available on main,
+download the installer with wget and run it without sudo.
+
+```sh
+wget -O nagi-install.sh https://raw.githubusercontent.com/egemengzr/nagi/main/install.sh &&
+bash nagi-install.sh
+```
+
+To review the script before running it, run the download separately and use
+`less nagi-install.sh`. For development, use the branch containing install.sh
+in the download URL and pass the same name with `--ref`. Prefer a reviewed
+release tag for reproducible installs. Run the installer again to update.
+The script prints the resolved Git revision. A running Nagi keeps its current
+version until you exit and start it again or sign in next time.
+
+- `bash install.sh --ref dev` selects a branch or tag instead of main.
+- `bash install.sh --check --ref dev` builds and tests without installing
+  packages, writing user services or starting Nagi. Dependencies must exist.
+- `bash install.sh --no-deps` deploys without invoking apt.
+
+Each run uses a fresh shallow clone under the user's cache and removes its
+temporary build directory on exit. The installer requests sudo only for
+missing packages and their APT index refresh. It uses configured sources.
+If Switchroot blocks Firefox, install a compatible desktop Firefox first.
+No PPA, kernel, Xorg, browser profile or extension settings are changed by
+the installer. Only the launcher and its Plasma user service are deployed.
+The YouTube extension and native helper remain separate.
+
+See [automatic startup](#automatic-startup-on-plasma) for paths and recovery.
+To disable future starts from the Switch, run
+`systemctl --user disable nagi.service` and select Exit to desktop.
+
 ## Build on Switchroot Kubuntu 24.04
 
 Target C++20, CMake 3.22+, Qt Quick 6.4+ and SDL 2.24+. Build as your desktop user. Install a supported Firefox build and confirm that `firefox --version` works before launching services. There is no fallback to Chromium.
