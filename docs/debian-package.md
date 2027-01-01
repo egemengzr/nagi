@@ -5,7 +5,8 @@
 The ARM64 Debian package workflow runs on pull requests to dev and main,
 pushes to those branches and version tags. It also supports manual runs
 once the workflow is on the default branch. It uploads an Actions artifact
-for 14 days. It does not publish a release or sign a package.
+for 14 days. On a version tag it also prepares a draft GitHub Release. Publication is
+manual. Neither the package nor the checksum is independently signed.
 
 Build on Ubuntu 24.04 ARM64 with the README build dependencies, dpkg-dev
 and desktop-file-utils. From the repository root run
@@ -67,3 +68,18 @@ Updates take effect at the next launch. To remove the package, disable the
 service first if enabled, then run `sudo apt remove nagi`. To restore a
 backed-up source unit, move it back without overwriting any other unit,
 reload the user manager and re-enable it. Browser profiles remain in place.
+
+## Maintainer release checklist
+
+1. Merge reviewed changes into main. Confirm that the project version is new
+   and the package passed on Ubuntu ARM64. Protect version tags from other
+   writers. Never create release tags for unreviewed code.
+2. Push the matching stable tag, for example v0.1.0. Only a tag push runs
+   the draft job. Its checkout must be an ancestor of origin/main.
+3. In the draft check install.sh, nagi-arm64.deb and nagi-arm64.deb.sha256.
+   Verify the package on a Switch before publishing. A rerun of the draft
+   job alone cannot reuse a different run attempt's artifact. Rerun the full
+   workflow if needed and inspect any existing draft before retrying.
+4. Publish the reviewed release as latest. Run `bash install.sh --check`
+   against the public downloads. The default installer never falls back to
+   compiling from a moving branch when downloads fail.

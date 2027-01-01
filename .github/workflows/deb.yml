@@ -19,6 +19,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check installer paths offline
+        run: |
+          bash tests/installer.sh
+          bash tests/release-installer.sh
       - name: Install build dependencies
         run: |
           test "$(dpkg --print-architecture)" = arm64
@@ -73,3 +77,32 @@ jobs:
             out/*.deb.sha256
           if-no-files-found: error
           retention-days: 14
+
+  draft-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nagi-noble-arm64-${{ github.run_number }}-${{ github.run_attempt }}
+          path: release
+      - name: Stage verified assets for maintainer review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor HEAD origin/main
+          cd release
+          sha256sum -c nagi_*.deb.sha256
+          mv nagi_*_arm64.deb nagi-arm64.deb
+          sha256sum nagi-arm64.deb > nagi-arm64.deb.sha256
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --generate-notes \
+            --title "Nagi $GITHUB_REF_NAME" ../install.sh nagi-arm64.deb nagi-arm64.deb.sha256

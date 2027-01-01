@@ -12,39 +12,36 @@ for GitHub Actions artifacts, local builds and migration from a source install.
 
 ## Install or update from GitHub
 
-Run on Switchroot Kubuntu 24.04 as the signed-in Plasma X11 user. An SSH
-session for that same account also works. Close any manually launched Nagi
-instance first. Once the installer and application are available on main,
-download the installer with wget and run it without sudo.
+Run on Switchroot Kubuntu 24.04 ARM64 as the signed-in Plasma X11 user.
+An SSH session for that account works. Close a manually launched copy first.
+Once the first stable GitHub Release is published, use the same command for
+installation and updates.
 
 ```sh
-wget -O nagi-install.sh https://raw.githubusercontent.com/egemengzr/nagi/main/install.sh &&
-bash nagi-install.sh
+curl -fsSL https://github.com/egemengzr/nagi/releases/latest/download/install.sh | bash
 ```
 
-To review the script before running it, run the download separately and use
-`less nagi-install.sh`. For development, use the branch containing install.sh
-in the download URL and pass the same name with `--ref`. Prefer a reviewed
-release tag for reproducible installs. Run the installer again to update.
-The script prints the resolved Git revision. A running Nagi keeps its current
-version until you exit and start it again or sign in next time.
+To inspect the script first, or if curl is unavailable, download it with
+`wget https://github.com/egemengzr/nagi/releases/latest/download/install.sh`.
+Review it, then run `bash install.sh`. Do not run the whole script as root.
 
-- `bash install.sh --ref dev` selects a branch or tag instead of main.
-- `bash install.sh --check --ref dev` builds and tests without installing
-  packages, writing user services or starting Nagi. Dependencies must exist.
-- `bash install.sh --no-deps` deploys without invoking apt.
+The installer verifies the downloaded package's SHA-256, name, stable version
+and architecture before invoking apt. The checksum comes from the same
+release and checks transfer integrity only. The desktop user service starts
+immediately and at login. Updates leave a running session open until the next
+launch. An existing managed source unit is backed up as nagi.service.source-backup.
+Custom units are left untouched and block migration.
 
-Each run uses a fresh shallow clone under the user's cache and removes its
-temporary build directory on exit. The installer requests sudo only for
-missing packages and their APT index refresh. It uses configured sources.
-If Switchroot blocks Firefox, install a compatible desktop Firefox first.
-No PPA, kernel, Xorg, browser profile or extension settings are changed by
-the installer. Only the launcher and its Plasma user service are deployed.
-The YouTube extension and native helper remain separate.
+A working desktop Firefox must be installed or available from the configured
+APT repositories. Some Switchroot images exclude Firefox. In that case install
+a compatible desktop build first. No package sources, Xorg settings or browser
+profiles are edited. The YouTube extension and helper are separate.
 
-See [automatic startup](#automatic-startup-on-plasma) for paths and recovery.
-To disable future starts from the Switch, run
-`systemctl --user disable nagi.service` and select Exit to desktop.
+- `bash install.sh --check` verifies a published package without installing.
+- `bash install.sh --ref dev` builds from Git instead, including before the
+  first release. Use a reviewed branch or tag with the source installer.
+- `bash install.sh --ref dev --check` tests a source build without using apt
+  or deploying. Use `--ref dev --no-deps` to deploy with preinstalled packages.
 
 ## Build on Switchroot Kubuntu 24.04
 
