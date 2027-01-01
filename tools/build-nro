@@ -7,9 +7,11 @@ mkdir -p out
 tmp=$(mktemp -d out/.nro.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 
-# Run parser tests on the host before starting the cross compiler.
+# Run configuration and simulated RTC tests on the host before starting the cross compiler.
 "${CXX:-c++}" -std=c++17 -Wall -Wextra platform/switch/test.cpp -o "$tmp/test"
 "$tmp/test"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra platform/switch/transition_test.cpp -o "$tmp/transition"
+"$tmp/transition"
 docker run --rm --network none \
     --mount "type=bind,src=$PWD/platform/switch,dst=/src,readonly" \
     -w /tmp "$image" sh -ec '

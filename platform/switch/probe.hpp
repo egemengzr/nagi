@@ -5,13 +5,13 @@
 #include <string_view>
 
 namespace nagi::boot {
-/// This first probe recognizes the single-entry Switchroot Noble layout only.
+/// Recognize the single-entry Switchroot Noble layout only.
 /// Never infer a boot index from a filename or a partial match.
 inline bool isNoble(std::istream& input) {
     bool section = false, l4t = false, path = false, id = false;
     std::string line;
     while (std::getline(input, line)) {
-        if (line.size() > 1024 || line.find('\0') != std::string::npos)
+        if (line.size() > 509 || line.find('\0') != std::string::npos)
             return false;
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
@@ -30,6 +30,10 @@ inline bool isNoble(std::istream& input) {
         const auto key = field.substr(0, equal);
         const auto value = field.substr(equal + 1);
         if (key.find_first_of(" \t") != std::string_view::npos)
+            return false;
+        // Mixed launch modes can change the meaning of an otherwise valid entry.
+        if (key == "payload" || key == "pkg3" || key == "fss0" ||
+            key == "ofw" || key == "emmc" || key == "stock")
             return false;
         if (key == "l4t") {
             if (l4t || value != "1") return false;
