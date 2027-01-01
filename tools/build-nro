@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Export a single binary. The container has no writable host mounts.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+image=devkitpro/devkita64@sha256:1fc388c3a0d34bd2045a6dadcb1020e069d5f876a187fd705de14b4440c00282
+mkdir -p out
+tmp=$(mktemp -d out/.nro.XXXXXXXX)
+trap 'rm -rf "$tmp"' EXIT
+
+# Run configuration and simulated RTC tests on the host before starting the cross compiler.
+"${CXX:-c++}" -std=c++17 -Wall -Wextra platform/switch/test.cpp -o "$tmp/test"
+"$tmp/test"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra platform/switch/transition_test.cpp -o "$tmp/transition"
+"$tmp/transition"
+docker run --rm --network none \
+    --mount "type=bind,src=$PWD/platform/switch,dst=/src,readonly" \
+    -w /tmp "$image" sh -ec '
+        make -f /src/Makefile NagiBoot.nro >&2
+        cat NagiBoot.nro
+    ' > "$tmp/NagiBoot.nro"
+if [[ $(dd if="$tmp/NagiBoot.nro" bs=1 skip=16 count=4 2>/dev/null) != NRO0 ]]; then
+    echo "Missing NRO header. Previous build left intact." >&2
+    exit 1
+fi
+mv "$tmp/NagiBoot.nro" out/NagiBoot.nro
+echo "Built $PWD/out/NagiBoot.nro"

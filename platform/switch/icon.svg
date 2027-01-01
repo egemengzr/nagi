@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x2="0%" y2="100%">
+      <stop stop-color="#24244a"/>
+      <stop offset="1" stop-color="#0c0d21"/>
+    </linearGradient>
+    <linearGradient id="swell" x2="100%" y2="0%">
+      <stop stop-color="#8d87ff"/>
+      <stop offset="1" stop-color="#ceceff"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#sky)"/>
+  <circle cx="178" cy="70" r="21" fill="#ffad85"/>
+  <path fill="#f5f4ff" d="M44 160V85a7 7 0 0 1 7-7h20a7 7 0 0 1 7 7v10q14-20 39-20c32 0 44 24 49 48 4 19 13 27 27 27q12 0 25-10c-2 21-17 35-39 35-28 0-42-20-48-46-3-14-10-22-23-22-18 0-30 16-30 38v3q-15 0-34 12Z"/>
+  <path fill="url(#swell)" d="M36 189c26-42 65-38 101-19 30 16 56 20 83 3-20 34-60 36-98 18-32-15-58-16-86-2Z"/>
+</svg>
