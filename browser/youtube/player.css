@@ -1,0 +1,31 @@
+/* Scope sizing to the active player, including the browser's top layer.
+   Reset the default popover border, margins and intrinsic size constraints. */
+html[data-nagi-cinema], html[data-nagi-cinema] body {
+    overflow: hidden !important;
+}
+#movie_player[data-nagi-screen] {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: black !important;
+    color: white !important;
+}
+#movie_player[data-nagi-screen]::backdrop {
+    background: black;
+}
+#movie_player[data-nagi-screen] video.html5-main-video {
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+}
+#movie_player[data-nagi-screen] .html5-video-container {
+    width: 100% !important;
+    height: 100% !important;
+}
